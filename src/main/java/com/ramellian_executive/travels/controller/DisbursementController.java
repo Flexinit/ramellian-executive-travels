@@ -62,7 +62,7 @@ public class DisbursementController {
     public DisbursementResponse createManual(@PathVariable UUID bookingId,
                                              @RequestBody(required = false) ManualDisbursementRequest request,
                                              Authentication authentication) {
-        return disbursementService.createManual(bookingId, request, authentication);
+        return disbursementService.createManualDisbursement(bookingId, request, authentication);
     }
 
     @PatchMapping("/{id}")

@@ -507,8 +507,8 @@ public class DisbursementService {
     }
 
     @Transactional
-    public DisbursementResponse createManual(UUID bookingId, ManualDisbursementRequest request,
-                                             Authentication authentication) {
+    public DisbursementResponse createManualDisbursement(UUID bookingId, ManualDisbursementRequest request,
+                                                         Authentication authentication) {
         Payment payment = paymentRepository
                 .findByBookingIdAndChargeType(bookingId, PaymentChargeType.RENTAL)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
