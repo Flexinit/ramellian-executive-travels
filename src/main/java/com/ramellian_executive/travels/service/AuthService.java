@@ -202,7 +202,7 @@ public class AuthService {
         } catch (BadCredentialsException | DisabledException exception) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
-        if (user.isTwoFactorEnabled() || isPrivilegedUser(user)) {
+        if (!isSuperAdmin(user) && (user.isTwoFactorEnabled() || isPrivilegedUser(user))) {
             String code = verificationCodeService.generateCode();
             user.setTwoFactorCodeHash(verificationCodeService.hash(code));
             user.setTwoFactorCodeExpiresAt(ZonedDateTime.now().plusMinutes(codeExpirationMinutes));
@@ -377,6 +377,11 @@ public class AuthService {
     private boolean isPrivilegedUser(User user) {
         return user.getRoles().stream()
                 .anyMatch(r -> UserRole.ADMIN.equals(r.getRoleName()));
+    }
+
+    private boolean isSuperAdmin(User user) {
+        return user.getRoles().stream()
+                .anyMatch(r -> UserRole.SUPER_ADMIN.equals(r.getRoleName()));
     }
 
     private User findUser(String email) {

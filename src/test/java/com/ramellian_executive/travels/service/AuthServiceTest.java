@@ -172,6 +172,55 @@ class AuthServiceTest {
     }
 
     @Test
+    void loginSkipsTwoFactorChallengeForSuperAdmin() {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setEmailAddress("person@example.com");
+        user.setEmailVerified(true);
+        user.setTwoFactorEnabled(true);
+        UserRole adminRole = new UserRole();
+        adminRole.setRoleName(UserRole.ADMIN);
+        UserRole superAdminRole = new UserRole();
+        superAdminRole.setRoleName(UserRole.SUPER_ADMIN);
+        user.getRoles().add(adminRole);
+        user.getRoles().add(superAdminRole);
+        when(userRepository.findByEmailAddressIgnoreCase("person@example.com")).thenReturn(Optional.of(user));
+        when(userDetailsService.loadUserByUsername("person@example.com")).thenReturn(userDetails);
+        when(userDetails.getUsername()).thenReturn("person@example.com");
+        when(jwtService.generateToken(userDetails, false)).thenReturn("jwt");
+        when(jwtService.getExpirationMs()).thenReturn(3600000L);
+        RefreshToken stubRefreshToken = new RefreshToken();
+        stubRefreshToken.setToken("refresh-token");
+        when(refreshTokenService.create(any())).thenReturn(stubRefreshToken);
+
+        AuthResponse response = authService.login(new LoginRequest("person@example.com", "password123"));
+
+        assertEquals("jwt", response.accessToken());
+        assertEquals("Bearer", response.tokenType());
+        verify(verificationCodeService, never()).generateCode();
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void loginStillChallengesAdminForTwoFactorVerification() {
+        User user = new User();
+        user.setEmailAddress("person@example.com");
+        user.setEmailVerified(true);
+        UserRole adminRole = new UserRole();
+        adminRole.setRoleName(UserRole.ADMIN);
+        user.getRoles().add(adminRole);
+        when(userRepository.findByEmailAddressIgnoreCase("person@example.com")).thenReturn(Optional.of(user));
+        when(verificationCodeService.generateCode()).thenReturn("123456");
+        when(verificationCodeService.hash("123456")).thenReturn("hashed-code");
+
+        AuthResponse response = authService.login(new LoginRequest("person@example.com", "password123"));
+
+        assertEquals("Two-factor verification required", response.accessToken());
+        verify(notificationService).sendEmail("person@example.com", "123456", "two-factor authentication");
+        verify(jwtService, never()).generateToken(any(), anyBoolean());
+    }
+
+    @Test
     void jwtUserPrincipalIncludesUserIdentityInClaims() {
         UUID userId = UUID.randomUUID();
         JwtUserPrincipal principal = new JwtUserPrincipal(userId, "person@example.com", "encoded", Set.of());
